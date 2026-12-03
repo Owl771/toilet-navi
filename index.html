@@ -89,6 +89,7 @@ function render() {
   const $sum = document.getElementById("summary");
   const $floors = document.getElementById("floors");
   const $note = document.getElementById("note");
+  if (!$sum || !$floors || !$note) return;           // 画面がまだ読み込み途中なら何もしない
   $floors.textContent = "";
 
   if (!data || !data.floors) {
