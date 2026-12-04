@@ -1,31 +1,75 @@
-<html>
+<!DOCTYPE html>
+<html lang="ja">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1C2B3A">
   <title>トイレ空き状況</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <style>
-    body { font-family: sans-serif; margin: 0; padding: 16px; background: #f4f7f8; color: #222b30; }
-    h1 { font-size: 22px; margin: 0 0 12px; color: #1f4e5f; }
-    #summary { font-size: 20px; font-weight: bold; padding: 14px; border-radius: 12px; background: #fff; border: 2px solid #1f4e5f; margin-bottom: 12px; }
-    .floor { background: #fff; border-radius: 12px; padding: 14px; border: 3px solid #d5dde0; margin-bottom: 12px; }
-    .floor.vacant { border-color: #3a9d6e; }
-    .floor.crowded { border-color: #d9a441; }
-    .floor.full { border-color: #c8553d; }
-    .floor.unknown { border-color: #8a98a0; }
-    .fname { font-size: 24px; font-weight: bold; }
-    .badge { display: inline-block; color: #fff; font-weight: bold; font-size: 18px; padding: 4px 16px; border-radius: 16px; margin: 6px 0 8px; }
-    .vacant .badge { background: #3a9d6e; }
-    .crowded .badge { background: #d9a441; }
-    .full .badge { background: #c8553d; }
-    .unknown .badge { background: #8a98a0; }
-    .rooms { display: flex; gap: 8px; }
-    .room { flex: 1; text-align: center; padding: 10px 4px; border-radius: 8px; font-size: 15px; border: 1px solid #d5dde0; }
-    .room.vacant { background: #e8f5ee; }
-    .room.busy { background: #fbe9e5; }
-    .room.unknown { background: #eef0f1; }
-    .note { font-size: 13px; color: #6b7c85; margin-top: 8px; }
+    /* 色: 本物のトイレの鍵の表示(青=空き / 赤=使用中)と、ビルの案内板(紺)がモチーフ */
+    :root {
+      --navy: #1C2B3A;      /* 案内板・階の数字 */
+      --wall: #E8ECEF;      /* 背景(壁) */
+      --door: #F8F9FA;      /* ドア */
+      --frame: #C5CDD5;     /* ドア枠 */
+      --vacant: #1B66C9;    /* 空き(青) */
+      --busy: #D0312D;      /* 使用中(赤) */
+      --unknown: #8C96A1;   /* 不明(灰) */
+      --text: #1F2933;
+      --sub: #5B6773;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--wall); color: var(--text);
+      font-family: "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic", sans-serif;
+      -webkit-text-size-adjust: 100%;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; padding: 0 16px 28px; }
+
+    /* 上の帯 */
+    .top { background: var(--navy); color: #fff; }
+    .top .wrap { padding-top: 16px; padding-bottom: 16px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+    .top h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .04em; }
+    .live { font-size: 12px; color: #B9C6D2; white-space: nowrap; }
+    .live::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4CC38A; margin-right: 6px; vertical-align: 1px; }
+    .live.off::before { background: var(--unknown); }
+
+    /* 答え(いちばん知りたいこと) */
+    .answer { margin: 22px 0 18px; font-size: 24px; line-height: 1.45; font-weight: 700; }
+    .answer.none { color: var(--busy); }
+    .answer.stale { color: var(--sub); font-size: 18px; }
+
+    /* ビル(上の階ほど上) */
+    .building { border-radius: 10px; overflow: hidden; background: var(--navy); display: grid; gap: 2px; padding: 2px; }
+    .floor { display: grid; grid-template-columns: 64px 1fr; background: #fff; }
+    .fnum { background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 34px; line-height: 1; }
+    .fnum small { font-size: 14px; margin-left: 2px; margin-top: 12px; }
+    .fbody { padding: 14px 14px 0; }
+    .fstate { font-size: 14px; font-weight: 700; color: var(--sub); margin-bottom: 10px; }
+    .floor.full .fstate { color: var(--busy); }
+    .floor.vacant .fstate, .floor.crowded .fstate { color: var(--vacant); }
+
+    /* ドアと鍵の表示 */
+    .doors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border-bottom: 3px solid var(--frame); }
+    .door {
+      position: relative; height: 104px; background: var(--door);
+      border: 2px solid var(--frame); border-bottom: 0; border-radius: 6px 6px 0 0;
+      display: flex; flex-direction: column; align-items: center; padding: 16px 0 10px;
+    }
+    .door::after { /* ドアノブ */
+      content: ""; position: absolute; right: 10px; top: 54px; width: 8px; height: 8px; border-radius: 50%; background: var(--frame);
+    }
+    .lock { min-width: 72px; text-align: center; padding: 6px 12px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 16px; background: var(--unknown); }
+    .door.vacant .lock { background: var(--vacant); }
+    .door.busy .lock { background: var(--busy); }
+    .dname { margin-top: auto; font-size: 12px; color: var(--sub); }
+
+    .foot { margin-top: 16px; font-size: 12px; color: var(--sub); line-height: 1.7; }
   </style>
   <script type="text/javascript">
 /* ======================================================================
@@ -36,6 +80,7 @@
    このファイルをネット上(GitHub Pages など)に置き、そのURLをQRコードにしてトイレに貼る。
 
    書き換える場所は ★ マークの所だけ。(★で検索すると全部出ます)
+   色を変えたい時は、上の <style> の :root にある色コードを書き換える。
    ====================================================================== */
 
 // ★1. 【Firebaseの設定】 ホスト用ファイルの ★9-1 と「同じ内容」を貼る
@@ -55,8 +100,7 @@ const DB_PATH = "toilet";
 const STALE_MS = 20000;
 
 // ★4. 【画面に出す文字】
-const ROOM_LABEL  = { vacant: "空室", busy: "使用中", unknown: "不明" };
-const FLOOR_LABEL = { vacant: "空き", crowded: "混雑", full: "満室", unknown: "状態不明" };
+const ROOM_LABEL = { vacant: "空き", busy: "使用中", unknown: "不明" };   // ドアの鍵の表示
 
 
 /* ======================================================================
@@ -85,6 +129,17 @@ function floorState(states) {                          // 階の状態(ホスト
   return "unknown";
 }
 
+function floorText(fs, vacantN) {                      // 階の右上に出る一言
+  if (fs === "full") return "満室";
+  if (fs === "unknown") return "状態不明";
+  return vacantN + "室あき";
+}
+
+function floorNumber(name) {                           // "3階" → 3 と "階" に分けて大きく見せる
+  const m = String(name).match(/^(\d+)(.*)$/);
+  return m ? [m[1], m[2]] : [name, ""];
+}
+
 function render() {
   const $sum = document.getElementById("summary");
   const $floors = document.getElementById("floors");
@@ -93,7 +148,8 @@ function render() {
   $floors.textContent = "";
 
   if (!data || !data.floors) {
-    $sum.textContent = everConnected ? "データがまだありません(ホストPCが未起動かもしれません)" : "接続中...";
+    $sum.className = "answer stale";
+    $sum.textContent = everConnected ? "まだデータがありません。管理用のPCが起動していないかもしれません。" : "接続中…";
     $note.textContent = "";
     return;
   }
@@ -107,29 +163,40 @@ function render() {
     const rooms = toArray(f.rooms).map(function (r) { return { name: r.name, state: stale ? "unknown" : r.state }; });
     const fs = floorState(rooms.map(function (r) { return r.state; }));
     const vacantN = rooms.filter(function (r) { return r.state === "vacant"; }).length;
-    if (vacantN > 0) open.push(f.name + "(" + vacantN + "室)");
+    if (vacantN > 0) open.push(f.name);
 
     const $f = h("div", "floor " + fs);
-    $f.appendChild(h("div", "fname", f.name));
-    let label = FLOOR_LABEL[fs];
-    if (fs === "crowded") label += "(空き" + vacantN + "室)";
-    $f.appendChild(h("div", "badge", label));
-    const $rs = h("div", "rooms");
+    const num = floorNumber(f.name);
+    const $num = h("div", "fnum", num[0]);
+    if (num[1]) $num.appendChild(h("small", "", num[1]));
+    $f.appendChild($num);
+
+    const $body = h("div", "fbody");
+    $body.appendChild(h("div", "fstate", floorText(fs, vacantN)));
+    const $doors = h("div", "doors");
     rooms.forEach(function (r) {
-      $rs.appendChild(h("div", "room " + r.state, r.name + "\n" + (ROOM_LABEL[r.state] || ROOM_LABEL.unknown)));
+      const $d = h("div", "door " + r.state);
+      $d.appendChild(h("span", "lock", ROOM_LABEL[r.state] || ROOM_LABEL.unknown));
+      $d.appendChild(h("span", "dname", r.name));
+      $doors.appendChild($d);
     });
-    $rs.querySelectorAll(".room").forEach(function (e) { e.style.whiteSpace = "pre-line"; });
-    $f.appendChild($rs);
+    $body.appendChild($doors);
+    $f.appendChild($body);
     $floors.appendChild($f);
   });
 
   if (stale) {
-    $sum.textContent = "ホストPCからの更新が止まっています(状態不明)";
+    $sum.className = "answer stale";
+    $sum.textContent = "最新の状態を受け取れていません。少し待ってから開き直してください。";
+  } else if (open.length > 0) {
+    $sum.className = "answer";
+    $sum.textContent = open.join("と") + "に空きがあります";
   } else {
-    $sum.textContent = open.length > 0 ? "空きあり:" + open.join("・") : "いまは全階満室です";
+    $sum.className = "answer none";
+    $sum.textContent = "いまは全部の階が満室です";
   }
-  $note.textContent = connected ? "最終更新:" + Math.max(0, Math.round(age / 1000)) + "秒前(自動で更新されます)"
-                                : "ネットワークにつながっていません";
+  $note.className = connected && !stale ? "live" : "live off";
+  $note.textContent = connected ? Math.max(0, Math.round(age / 1000)) + "秒前に更新" : "オフライン";
 }
 
 if (FIREBASE_CONFIG.apiKey.indexOf("★") >= 0) {
@@ -146,14 +213,21 @@ if (FIREBASE_CONFIG.apiKey.indexOf("★") >= 0) {
     render();
   });
   db.ref(DB_PATH).on("value", function (s) { data = s.val(); render(); });   // 状態が変わるたびに自動で届く
-  setInterval(render, 1000);                                                  // 1秒ごとに「最終更新◯秒前」を更新
+  setInterval(render, 1000);                                                  // 1秒ごとに「◯秒前に更新」を更新
 }
   </script>
 </head>
 <body>
-  <h1>トイレ空き状況</h1>
-  <div id="summary">読み込み中...</div>
-  <div id="floors"></div>
-  <div class="note" id="note"></div>
+  <header class="top">
+    <div class="wrap">
+      <h1>トイレ空き状況</h1>
+      <span id="note" class="live off"></span>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="summary" class="answer stale">読み込み中…</p>
+    <section id="floors" class="building" aria-live="polite" aria-label="階ごとの空き状況"></section>
+    <p class="foot">ドアの表示は鍵の状態です(青=空き、赤=使用中)。この画面は自動で更新されます。</p>
+  </main>
 </body>
 </html>
